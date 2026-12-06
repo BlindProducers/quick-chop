@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The macOS installer's layout. build_pkg.sh fills in the version from
+     CMakeLists.txt. The release is built for Apple silicon, macOS 11 or later. -->
+<installer-gui-script minSpecVersion="2">
+  <title>Quickchop @VERSION@</title>
+  <options customize="allow" require-scripts="false" hostArchitectures="arm64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+  <volume-check>
+    <allowed-os-versions>
+      <os-version min="11.0"/>
+    </allowed-os-versions>
+  </volume-check>
+  <choices-outline>
+    <line choice="vst3"/>
+    <line choice="au"/>
+    <line choice="app"/>
+  </choices-outline>
+  <choice id="vst3" title="VST3 plugin">
+    <pkg-ref id="com.blindproducers.quickchop.vst3"/>
+  </choice>
+  <choice id="au" title="Audio Unit plugin">
+    <pkg-ref id="com.blindproducers.quickchop.au"/>
+  </choice>
+  <choice id="app" title="Standalone application">
+    <pkg-ref id="com.blindproducers.quickchop.app"/>
+  </choice>
+  <pkg-ref id="com.blindproducers.quickchop.vst3" version="@VERSION@">#Quickchop-vst3.pkg</pkg-ref>
+  <pkg-ref id="com.blindproducers.quickchop.au" version="@VERSION@">#Quickchop-au.pkg</pkg-ref>
+  <pkg-ref id="com.blindproducers.quickchop.app" version="@VERSION@">#Quickchop-app.pkg</pkg-ref>
+</installer-gui-script>

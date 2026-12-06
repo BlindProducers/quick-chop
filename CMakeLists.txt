@@ -14,6 +14,11 @@ project(Quickchop VERSION 1.0.0)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Link the C++ runtime statically, so the Windows build needs no Visual C++ redistributable.
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 # JUCE: use a local checkout if you point JUCE_DIR at one, otherwise download 8.0.17.
 #   cmake -B build -DJUCE_DIR=/path/to/JUCE
 set(JUCE_DIR "" CACHE PATH "Path to an existing JUCE checkout (optional)")

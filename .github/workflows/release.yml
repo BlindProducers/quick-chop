@@ -1,0 +1,135 @@
+# Builds the installers and publishes them as a release. Pushing the tag
+# v<version>, where <version> is the version in CMakeLists.txt, publishes the
+# release "Quickchop <version>", marked latest, with
+# Quickchop-<version>-macOS.pkg (Apple silicon) and
+# Quickchop-<version>-Windows.exe (x64). Pushing the same tag again after
+# moving it replaces the release's installers. Running the workflow by hand
+# from the Actions tab builds both installers without publishing them; they
+# are downloads on the run's page.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  version:
+    name: Read the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read and check the version
+        id: read
+        run: |
+          version=$(sed -n 's/^project(Quickchop VERSION \([^ )]*\).*/\1/p' CMakeLists.txt)
+          [ -n "$version" ] || { echo "::error::No project version found in CMakeLists.txt"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match the version $version in CMakeLists.txt"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS arm64
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCOPY_PLUGIN_AFTER_BUILD=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel --target Quickchop_VST3 Quickchop_AU Quickchop_Standalone
+
+      - name: Package
+        run: |
+          sh installer/macos/build_pkg.sh build dist
+          # File attributes in a payload become stray ._ entries, so flag them.
+          pkgutil --expand dist/*.pkg "$RUNNER_TEMP/expanded"
+          for component in "$RUNNER_TEMP"/expanded/*.pkg; do
+            echo "$(basename "$component"):"
+            gunzip -dc < "$component/Payload" | cpio -t 2> /dev/null | sed -n '2,3p'
+            if gunzip -dc < "$component/Payload" | cpio -t 2> /dev/null | grep '/\._' > /dev/null; then
+              echo "::warning::$(basename "$component") has ._ attribute files in its payload"
+            fi
+          done
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*.pkg
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows x64
+    needs: version
+    # Inno Setup comes with this image.
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DCOPY_PLUGIN_AFTER_BUILD=OFF
+
+      - name: Build
+        run: cmake --build build --config Release --parallel --target Quickchop_VST3 Quickchop_Standalone
+
+      - name: Package
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=${{ needs.version.outputs.version }}" installer\windows\Quickchop.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the release
+    needs: [version, macos, windows]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          title="Quickchop $VERSION"
+          notes=$(cat <<EOF
+          **macOS** (Apple silicon, macOS 11 or later): \`Quickchop-$VERSION-macOS.pkg\` installs the VST3 and Audio Unit plugins in \`/Library/Audio/Plug-Ins\` and the standalone application in \`/Applications\`. The package is not signed: macOS blocks it on first open until it is allowed under System Settings > Privacy & Security.
+
+          **Windows** (64-bit, Windows 10 or later): \`Quickchop-$VERSION-Windows.exe\` installs \`Quickchop.vst3\` in \`C:\Program Files\Common Files\VST3\` and the standalone application in \`C:\Program Files\Blind Producers\Quickchop\`. The installer is not signed: if SmartScreen blocks it, choose More info, then Run anyway.
+          EOF
+          )
+          ls -l dist
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+            gh release edit "$tag" --title "$title" --notes "$notes" --latest
+          else
+            gh release create "$tag" --verify-tag --title "$title" --notes "$notes" --latest dist/*
+          fi

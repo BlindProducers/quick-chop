@@ -22,6 +22,15 @@ Control names in this document are the names shown in the window. Host parameter
 
 Supported formats are WAV, AIFF, FLAC, OGG and MP3, and on macOS any format Core Audio reads, such as M4A. The project stores the path to the sample file.
 
+## Installation
+
+The [Releases](https://github.com/BlindProducers/quick-chop/releases) page has an installer for each system:
+
+- **macOS** (Apple silicon, macOS 11 or later): `Quickchop-<version>-macOS.pkg` installs the VST3 and Audio Unit plugins in `/Library/Audio/Plug-Ins` and the standalone application in `/Applications`.
+- **Windows** (64-bit, Windows 10 or later): `Quickchop-<version>-Windows.exe` installs `Quickchop.vst3` in `C:\Program Files\Common Files\VST3` and the standalone application in `C:\Program Files\Blind Producers\Quickchop`.
+
+The installers are not signed. macOS blocks the package on first open until it is allowed under System Settings > Privacy & Security. On Windows, SmartScreen may require More info, then Run anyway.
+
 ## Slicing
 
 Grid mode selects how the sample is divided:

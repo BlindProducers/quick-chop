@@ -1,7 +1,8 @@
-# Build output
+# Build output and installers
 build/
 cmake-build-*/
 out/
+dist/
 *.zip
 
 # Test output
