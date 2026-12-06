@@ -1,0 +1,38 @@
+name: Build and test Quickchop
+
+# Runs on pull requests, on pushes to main, and on demand from the Actions tab.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Visual Studio chooses the configuration at build time, so Windows takes no build type here.
+      - name: Configure
+        run: cmake -B build ${{ runner.os != 'Windows' && '-DCMAKE_BUILD_TYPE=Release' || '' }} -DCOPY_PLUGIN_AFTER_BUILD=OFF -DQUICKCHOP_BUILD_TESTS=ON
+
+      - name: Build plugin and tests
+        run: cmake --build build --config Release --target Quickchop_VST3 QuickchopTest --parallel
+
+      - name: Run tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v6
+        with:
+          name: Quickchop-VST3-${{ matrix.os }}
+          path: build/Quickchop_artefacts/Release/VST3/

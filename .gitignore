@@ -1,0 +1,21 @@
+# Build output
+build/
+cmake-build-*/
+out/
+*.zip
+
+# Test output
+editor*.png
+*.log
+
+# IDE and OS files
+.vscode/
+.idea/
+.vs/
+*.xcodeproj/
+xcuserdata/
+.DS_Store
+Thumbs.db
+
+# Local JUCE checkout, if you keep one inside the project
+JUCE/
