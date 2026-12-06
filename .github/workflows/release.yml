@@ -4,8 +4,8 @@
 # Quickchop-<version>-macOS.pkg (Apple silicon) and
 # Quickchop-<version>-Windows.exe (x64). Pushing the same tag again after
 # moving it replaces the release's installers. Running the workflow by hand
-# from the Actions tab builds both installers without publishing them; they
-# are downloads on the run's page.
+# from the Actions tab, even on a tag, builds both installers without
+# publishing them; they are downloads on the run's page.
 name: Release
 
 on:
@@ -101,7 +101,7 @@ jobs:
   publish:
     name: Publish the release
     needs: [version, macos, windows]
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
