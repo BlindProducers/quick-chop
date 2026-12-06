@@ -1065,7 +1065,7 @@ void QuickchopEditor::resized()
         r.removeFromTop (groupGap);
     }
 
-    auto rowsOf = [] (ControlGroup& group) { return group.getLocalBounds().reduced (pad); };
+    auto rowsOf = [&] (ControlGroup& group) { return group.getLocalBounds().reduced (pad); };
     auto nextRow = [rowH] (juce::Rectangle<int>& area) { return area.removeFromTop (rowH).reduced (0, 3); };
 
     auto placeCombo = [&] (juce::Rectangle<int>& area, ComboRow& c)
